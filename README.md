@@ -1,8 +1,8 @@
 # MPI Ensemble Transpose Benchmark
 
-A small C++/MPI benchmark that reproduces the "transpose" at the heart of ensemble data assimilation (as in NSF NCAR's DART): switching a set of ensemble members between two distributed layouts, and measuring which communication strategy scales best.
+A small hybrid C++/MPI + OpenMP benchmark that reproduces the "transpose" at the heart of ensemble data assimilation (as in NSF NCAR's DART): switching a set of ensemble members between two distributed layouts, and measuring which communication strategy scales best.
 
-> Status: scaffolding only. No implementation yet.
+> Status: strategy A works and passes the correctness tests. B, C and the timing harness are next.
 
 ## Background
 
@@ -13,15 +13,17 @@ An ensemble of N model states (each a vector of S doubles) is spread across P MP
 
 Switching layouts is an all-to-all exchange. This project builds it several ways and compares them.
 
-## Language
+## Language and parallel model
 
 Written in modern C++ (C++20), built with `mpicxx`. MPI has no maintained C++ bindings (they were removed in MPI-3), so the code calls the standard C API and wraps it in small C++ helpers: RAII types that free communicators and datatypes automatically, `std::vector` for buffers instead of `malloc`, and `std::span` to pass views of them around.
 
-## Planned strategies
+It's a hybrid design: MPI ranks across nodes, and OpenMP threads inside each rank for the pack/unpack loops. MPI starts with `MPI_THREAD_FUNNELED`, so only the main thread makes MPI calls.
+
+## Strategies
 
 | ID | Approach | MPI calls |
 | --- | --- | --- |
-| A | Collective | `MPI_Alltoallv` + manual pack/unpack |
+| A | Collective | `MPI_Alltoallv` + OpenMP pack/unpack |
 | B | Point-to-point | `MPI_Isend` / `MPI_Irecv` + `MPI_Waitall` |
 | C | Derived datatypes | `MPI_Type_create_subarray` + `MPI_Alltoallw` |
 | Stretch | Parallel IO | `MPI_File_read_all` vs `MPI_File_iread` overlapped with compute |
@@ -31,6 +33,7 @@ Written in modern C++ (C++20), built with `mpicxx`. MPI has no maintained C++ bi
 1. Strong scaling over P (single node and multi-node)
 2. Message size sweep (S from ~1e4 to ~1e7 doubles)
 3. Ensemble size sweep (N = 20, 40, 80)
+4. Ranks x threads on a fixed core count (e.g. 128x1, 32x4, 8x16 per node)
 
 Metrics: wall time (median of 10+ runs, max across ranks), effective bandwidth, pack/unpack vs communication time.
 
@@ -48,18 +51,21 @@ docs/       project scope and notes
 
 ## Build and run
 
-Not yet implemented. Intended usage:
+Needs an MPI implementation and OpenMP. On macOS: `brew install open-mpi libomp`.
 
 ```
-make            # build with mpicxx (C++20)
-make test       # run correctness tests
-sbatch scripts/<experiment>.sbatch
+make                                    # build with mpicxx (C++20, OpenMP)
+make test                               # tests at np = 1 3 4, threads = 1 3
+make test TEST_NP="2 8" TEST_THREADS=4  # other rank/thread counts
+OMP_NUM_THREADS=2 mpirun -np 4 build/hello
 ```
+
+Cluster runs (`sbatch scripts/<experiment>.sbatch`) are not written yet.
 
 ## Roadmap
 
 - [x] Data model + deterministic fill + correctness check
-- [ ] Strategy A (Alltoallv)
+- [x] Strategy A (Alltoallv) + OpenMP pack/unpack
 - [ ] Strategy B (Isend/Irecv)
 - [ ] Strategy C (derived datatypes)
 - [ ] Timing harness and CSV output

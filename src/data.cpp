@@ -8,6 +8,14 @@ double expected_value(const Problem& prob, std::size_t member, std::size_t i) {
     return static_cast<double>(member * prob.state_size + i);
 }
 
+std::size_t member_major_size(const Problem& prob, int nranks, int rank) {
+    return block_range(prob.n_members, nranks, rank).count * prob.state_size;
+}
+
+std::size_t state_major_size(const Problem& prob, int nranks, int rank) {
+    return prob.n_members * block_range(prob.state_size, nranks, rank).count;
+}
+
 std::vector<double> make_member_major(const Problem& prob, int nranks, int rank) {
     const Block mine = block_range(prob.n_members, nranks, rank);
     const std::size_t S = prob.state_size;

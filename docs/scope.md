@@ -4,8 +4,8 @@ Full scope lives in the shared doc: MPI Ensemble Transpose Benchmark - Project S
 
 ## Goals
 
-1. Implement the member-major <-> state-major transpose three ways; all must give identical results.
-2. Measure time and bandwidth across ranks, ensemble sizes and state sizes, and explain where the time goes.
+1. Implement the member-major <-> state-major transpose three ways, as hybrid MPI + OpenMP; all must give identical results.
+2. Measure time and bandwidth across ranks, threads per rank, ensemble sizes and state sizes, and explain where the time goes.
 3. Run scaling experiments on a real cluster through Slurm.
 4. Publish a clean repo with a README, plots and 2-3 concrete findings.
 
@@ -13,6 +13,7 @@ Full scope lives in the shared doc: MPI Ensemble Transpose Benchmark - Project S
 
 - No data assimilation math (synthetic state arrays).
 - No GPU code in the core project.
+- No MPI calls from inside OpenMP threads (`MPI_THREAD_MULTIPLE`); threads only pack and unpack.
 - No attempt to match DART's real performance numbers.
 - No C++ for its own sake: no heavy templates or class hierarchies, and no libraries beyond MPI and the standard library (Boost.MPI included).
 
