@@ -29,6 +29,10 @@ namespace et {
 // It's unique for every entry and is exact as a double up to 2^53.
 double expected_value(const Problem& prob, std::size_t member, std::size_t i);
 
+// Number of doubles this rank holds in each layout.
+std::size_t member_major_size(const Problem& prob, int nranks, int rank);
+std::size_t state_major_size(const Problem& prob, int nranks, int rank);
+
 // Build this rank's buffer with every entry set to expected_value.
 std::vector<double> make_member_major(const Problem& prob, int nranks, int rank);
 std::vector<double> make_state_major(const Problem& prob, int nranks, int rank);
