@@ -1,3 +1,6 @@
+// Fill and check loops are OpenMP-threaded: they touch every entry, which is
+// slow for large S on one thread.
+
 #include "data.hpp"
 
 #include <algorithm>
@@ -21,6 +24,7 @@ std::vector<double> make_member_major(const Problem& prob, int nranks, int rank)
     const std::size_t S = prob.state_size;
 
     std::vector<double> buf(mine.count * S);
+#pragma omp parallel for collapse(2) schedule(static)
     for (std::size_t m = 0; m < mine.count; ++m) {
         for (std::size_t i = 0; i < S; ++i) {
             buf[m * S + i] = expected_value(prob, mine.start + m, i);
@@ -34,6 +38,7 @@ std::vector<double> make_state_major(const Problem& prob, int nranks, int rank) 
     const std::size_t N = prob.n_members;
 
     std::vector<double> buf(N * mine.count);
+#pragma omp parallel for collapse(2) schedule(static)
     for (std::size_t m = 0; m < N; ++m) {
         for (std::size_t i = 0; i < mine.count; ++i) {
             buf[m * mine.count + i] = expected_value(prob, m, mine.start + i);
@@ -49,6 +54,7 @@ std::size_t count_member_major_errors(const Problem& prob, int nranks, int rank,
     if (buf.size() != mine.count * S) return std::max(buf.size(), mine.count * S);
 
     std::size_t errors = 0;
+#pragma omp parallel for collapse(2) reduction(+ : errors) schedule(static)
     for (std::size_t m = 0; m < mine.count; ++m) {
         for (std::size_t i = 0; i < S; ++i) {
             // Exact == is fine here: values are copied around, never computed.
@@ -65,6 +71,7 @@ std::size_t count_state_major_errors(const Problem& prob, int nranks, int rank,
     if (buf.size() != N * mine.count) return std::max(buf.size(), N * mine.count);
 
     std::size_t errors = 0;
+#pragma omp parallel for collapse(2) reduction(+ : errors) schedule(static)
     for (std::size_t m = 0; m < N; ++m) {
         for (std::size_t i = 0; i < mine.count; ++i) {
             if (buf[m * mine.count + i] != expected_value(prob, m, mine.start + i)) ++errors;

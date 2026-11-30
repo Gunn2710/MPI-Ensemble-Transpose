@@ -25,12 +25,13 @@ ALL_CXXFLAGS := $(CXXFLAGS) $(OMP_CXXFLAGS)
 LDLIBS       += $(OMP_LDLIBS)
 
 # Shared code that every program links against.
-LIB_SRCS := src/layout.cpp src/data.cpp src/transpose_alltoallv.cpp
+LIB_SRCS := src/layout.cpp src/data.cpp src/strategies.cpp src/exchange.cpp \
+            src/transpose_alltoallv.cpp src/transpose_p2p.cpp src/transpose_datatypes.cpp
 LIB_OBJS := $(LIB_SRCS:src/%.cpp=$(BUILD)/%.o)
 TESTS    := $(BUILD)/test_layout $(BUILD)/test_transpose
 
 .PHONY: all clean test
-all: $(BUILD)/hello $(TESTS)
+all: $(BUILD)/hello $(BUILD)/bench $(TESTS)
 
 # -MMD -MP writes .d files so editing a header rebuilds whatever includes it.
 $(BUILD)/%.o: src/%.cpp | $(BUILD)
@@ -38,6 +39,9 @@ $(BUILD)/%.o: src/%.cpp | $(BUILD)
 
 $(BUILD)/hello: src/hello.cpp | $(BUILD)
 	$(CXX) $(ALL_CXXFLAGS) -MMD -MP $< -o $@ $(LDLIBS)
+
+$(BUILD)/bench: src/bench.cpp $(LIB_OBJS) | $(BUILD)
+	$(CXX) $(ALL_CXXFLAGS) -MMD -MP $(filter %.cpp %.o,$^) -o $@ $(LDLIBS)
 
 $(BUILD)/test_%: tests/test_%.cpp $(LIB_OBJS) | $(BUILD)
 	$(CXX) $(ALL_CXXFLAGS) -MMD -MP $(filter %.cpp %.o,$^) -o $@ $(LDLIBS)

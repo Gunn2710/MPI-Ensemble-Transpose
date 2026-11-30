@@ -13,25 +13,7 @@
 #include <vector>
 
 #include "data.hpp"
-#include "transpose.hpp"
-
-namespace {
-
-// One strategy = a forward and a backward function with the same signature.
-using TransposeFn = void (*)(const et::Problem&, std::span<const double>, std::span<double>,
-                             std::vector<double>&, MPI_Comm, et::PhaseTimes&);
-
-struct Strategy {
-    const char* name;
-    TransposeFn to_state_major;
-    TransposeFn to_member_major;
-};
-
-const Strategy strategies[] = {
-    {"A-alltoallv", et::alltoallv_to_state_major, et::alltoallv_to_member_major},
-};
-
-}  // namespace
+#include "strategies.hpp"
 
 int main(int argc, char** argv) {
     int provided = 0;
@@ -57,13 +39,13 @@ int main(int argc, char** argv) {
         {4, 16}, {5, 17}, {1, 3}, {3, 1}, {20, 1000}, {80, 10007},
     };
 
-    for (const auto& strat : strategies) {
+    for (const auto& strat : et::all_strategies()) {
         // One work buffer per strategy, reused across problems (as a benchmark would).
         std::vector<double> work;
         et::PhaseTimes times;
 
         for (const auto& prob : problems) {
-            const std::string label = std::string(strat.name) +
+            const std::string label = std::string(strat.id) + "-" + std::string(strat.name) +
                                       " N=" + std::to_string(prob.n_members) +
                                       " S=" + std::to_string(prob.state_size);
 

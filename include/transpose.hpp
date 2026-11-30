@@ -6,8 +6,8 @@
 //   - `work` is scratch space that grows as needed. Reuse it across calls so
 //     allocation stays out of timings.
 //   - `times` accumulates wall time per phase on this rank.
-// Pack/unpack loops use OpenMP threads; MPI is only called from the calling
-// thread (MPI_THREAD_FUNNELED is enough).
+// Pack/unpack loops (A, B) use OpenMP threads; MPI is only called from the
+// calling thread (MPI_THREAD_FUNNELED is enough).
 
 #pragma once
 
@@ -21,7 +21,9 @@
 namespace et {
 
 // Seconds spent in each phase, accumulated across calls.
+// setup = building the per-peer plan (A, B) or MPI datatypes (C).
 struct PhaseTimes {
+    double setup = 0.0;
     double pack = 0.0;
     double comm = 0.0;
     double unpack = 0.0;
@@ -44,6 +46,31 @@ void alltoallv_to_state_major(const Problem& prob, std::span<const double> membe
                               MPI_Comm comm, PhaseTimes& times);
 
 void alltoallv_to_member_major(const Problem& prob, std::span<const double> state_major,
+                               std::span<double> member_major, std::vector<double>& work,
+                               MPI_Comm comm, PhaseTimes& times);
+
+// --- Strategy B: MPI_Isend / MPI_Irecv -------------------------------------
+//
+// Same buffers, pack and unpack as A. The exchange is one Irecv + Isend per
+// peer with nonzero data, then MPI_Waitall.
+void p2p_to_state_major(const Problem& prob, std::span<const double> member_major,
+                        std::span<double> state_major, std::vector<double>& work, MPI_Comm comm,
+                        PhaseTimes& times);
+
+void p2p_to_member_major(const Problem& prob, std::span<const double> state_major,
+                         std::span<double> member_major, std::vector<double>& work, MPI_Comm comm,
+                         PhaseTimes& times);
+
+// --- Strategy C: derived datatypes + MPI_Alltoallw ------------------------
+//
+// Each peer's piece is an MPI_Type_create_subarray view of the 2-D buffer,
+// so there is no manual pack/unpack and `work` is unused. Building the types
+// is timed as `setup`.
+void datatypes_to_state_major(const Problem& prob, std::span<const double> member_major,
+                              std::span<double> state_major, std::vector<double>& work,
+                              MPI_Comm comm, PhaseTimes& times);
+
+void datatypes_to_member_major(const Problem& prob, std::span<const double> state_major,
                                std::span<double> member_major, std::vector<double>& work,
                                MPI_Comm comm, PhaseTimes& times);
 
