@@ -1,8 +1,7 @@
 // Benchmark driver: times each strategy in both directions and writes one CSV
 // row per timed repetition.
 //
-//   OMP_NUM_THREADS=2 mpirun -np 4 build/bench --strategy A --N 20,40 --S 1e4,1e6 \
-//       --reps 10 --warmup 2 --out results/raw/local.csv
+//   OMP_NUM_THREADS=2 mpirun -np 4 build/bench --strategy A --N 40 --S 1e4,1e6 --out out.csv
 //
 // Each repetition is barrier -> transpose -> per-rank times. Rank 0 records the
 // MAX across ranks of the total and of each phase, since the slowest rank sets

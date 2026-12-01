@@ -45,7 +45,7 @@ Bandwidth is `N * S * 8 bytes / total time`: the whole ensemble divided by the t
 src/        transpose implementations and benchmark driver (.cpp)
 include/    shared headers (.hpp)
 tests/      correctness tests (uneven N, S, P included)
-scripts/    Slurm job scripts for the experiments
+scripts/    experiment sweeps (run_node.sh: one node, no scheduler)
 analysis/   summarize.py (medians) and plot.py (figures) for bench CSVs
 results/    summarized CSVs and plots
 docs/       project scope and notes
@@ -84,7 +84,16 @@ python3 analysis/summarize.py results/raw/local.csv
   Figures go to `results/<kind>.png` unless you pass `--out`. Each strategy keeps the same color in every figure.
 - `MPI_Wtime` has about 1 µs resolution on macOS, so configs that finish in tens of µs are noisy. Use S >= 1e5 for meaningful numbers.
 
-Cluster runs (`sbatch scripts/<experiment>.sbatch`) are not written yet.
+### Single-node sweep
+
+On one Linux node with Open MPI and no scheduler:
+
+```
+scripts/run_node.sh            # scaling, size and hybrid; or name one
+CORES=32 S=1e6 scripts/run_node.sh hybrid
+```
+
+It writes `results/raw/<host>-<experiment>.csv` and pins each rank to its own block of whole cores, with ranks dealt round-robin across sockets (`--map-by socket:PE=<threads> --bind-to core`, `OMP_PLACES=cores`). It doesn't change kernel settings. For low-noise numbers, first turn off NUMA balancing (`sudo sysctl -w kernel.numa_balancing=0`) and set the `performance` CPU governor; on the CloudLab node this cut the spread between repetitions from about 60% to 5%. Multi-node Slurm scripts are not written yet.
 
 ## Roadmap
 
@@ -93,7 +102,8 @@ Cluster runs (`sbatch scripts/<experiment>.sbatch`) are not written yet.
 - [x] Strategy B (Isend/Irecv)
 - [x] Strategy C (derived datatypes)
 - [x] Timing harness and CSV output
-- [ ] Slurm scripts, cluster runs
+- [x] Single-node sweep script (CloudLab)
+- [ ] Multi-node Slurm scripts, cluster runs
 - [x] Plotting scripts
 - [ ] Findings from cluster runs
 - [ ] Stretch: MPI-IO comparison
