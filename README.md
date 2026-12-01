@@ -93,7 +93,7 @@ scripts/run_node.sh            # scaling, size and hybrid; or name one
 CORES=32 S=1e6 scripts/run_node.sh hybrid
 ```
 
-It writes `results/raw/<host>-<experiment>.csv` and pins each rank to its own block of whole cores (`--map-by slot:PE=<threads> --bind-to core`, `OMP_PLACES=cores`). Multi-node Slurm scripts are not written yet.
+It writes `results/raw/<host>-<experiment>.csv` and pins each rank to its own block of whole cores, with ranks dealt round-robin across sockets (`--map-by socket:PE=<threads> --bind-to core`, `OMP_PLACES=cores`). It doesn't change kernel settings. For low-noise numbers, first turn off NUMA balancing (`sudo sysctl -w kernel.numa_balancing=0`) and set the `performance` CPU governor; on the CloudLab node this cut the spread between repetitions from about 60% to 5%. Multi-node Slurm scripts are not written yet.
 
 ## Roadmap
 

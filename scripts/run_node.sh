@@ -10,17 +10,24 @@
 #   S      state size for scaling and hybrid (default: 1e7)
 #   SIZES  state sizes for the size sweep    (default: 1e4,1e5,1e6,1e7)
 #   REPS   timed repetitions         (default: 10)
+#   WARMUP untimed repetitions first (default: 10; Open MPI takes several calls
+#          to settle, which skews small sizes with fewer)
 #
-# Every rank is pinned to its own block of whole cores (--map-by slot:PE=t),
-# and its OpenMP threads are pinned one per core inside that block.
+# Every rank is pinned to its own block of whole cores, and its OpenMP threads
+# are pinned one per core inside that block. Ranks are dealt round-robin across
+# sockets (--map-by socket), so a partial-node run uses every socket's memory
+# bandwidth. A rank wider than one socket falls back to --map-by slot.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CORES=${CORES:-$(lscpu -p=core,socket | grep -v '^#' | sort -u | wc -l)}
+SOCKETS=$(lscpu -p=socket | grep -v '^#' | sort -u | wc -l)
+PER_SOCKET=$((CORES / SOCKETS))
 N=${N:-40}
 S=${S:-1e7}
 SIZES=${SIZES:-1e4,1e5,1e6,1e7}
 REPS=${REPS:-10}
+WARMUP=${WARMUP:-10}
 HOST=$(hostname -s)
 OUT=results/raw
 mkdir -p "$OUT"
@@ -29,12 +36,13 @@ make -s build/bench
 pow2_upto() { local i=1; while (( i <= $1 )); do echo "$i"; i=$((i * 2)); done; }
 
 run() {  # run <ranks> <threads> <csv> <bench args...>
-    local p=$1 t=$2 csv=$3
+    local p=$1 t=$2 csv=$3 map=socket
     shift 3
+    (( t > PER_SOCKET )) && map=slot
     echo "[$(date +%T)] ranks=$p threads=$t $*" >&2
     OMP_NUM_THREADS=$t OMP_PROC_BIND=close OMP_PLACES=cores \
-        mpirun -np "$p" --map-by "slot:PE=$t" --bind-to core \
-        build/bench --strategy A,B,C --reps "$REPS" --out "$csv" "$@"
+        mpirun -np "$p" --map-by "$map:PE=$t" --bind-to core \
+        build/bench --strategy A,B,C --reps "$REPS" --warmup "$WARMUP" --out "$csv" "$@"
 }
 
 scaling() {  # ranks 1..CORES, one thread each
