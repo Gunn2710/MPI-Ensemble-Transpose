@@ -21,7 +21,9 @@ OMP_CXXFLAGS := -fopenmp
 OMP_LDLIBS   := -fopenmp
 endif
 
-ALL_CXXFLAGS := $(CXXFLAGS) $(OMP_CXXFLAGS)
+# Keep the deprecated MPI C++ bindings out of the build (they warn under -Wextra).
+MPI_CXXFLAGS := -DOMPI_SKIP_MPICXX -DMPICH_SKIP_MPICXX
+ALL_CXXFLAGS := $(CXXFLAGS) $(MPI_CXXFLAGS) $(OMP_CXXFLAGS)
 LDLIBS       += $(OMP_LDLIBS)
 
 # Shared code that every program links against.
